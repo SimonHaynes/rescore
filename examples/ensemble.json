@@ -1,0 +1,8 @@
+{
+  "player_count": 3,
+  "players": [
+    {"instrument": "Violin", "ability": "advanced"},
+    {"instrument": "Violin", "ability": "intermediate"},
+    {"instrument": "Cello", "ability": "beginner"}
+  ]
+}

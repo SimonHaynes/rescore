@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rescore"
+version = "0.1.0"
+description = "Offline orchestral transcription and score arrangement"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "scipy>=1.12", "soxr>=0.3", "soundfile>=0.13", "onnxruntime>=1.18"]
+
+[project.optional-dependencies]
+audition = ["pretty-midi>=0.2.10"]
+beats = ["beat-this>=1.1", "torch>=2.6", "torchaudio>=2.6"]
+sheetsage = [
+    "rescore[beats]", "transformers==4.45.2", "huggingface-hub==0.36.0",
+    "safetensors>=0.5.3", "pretty-midi>=0.2.10", "mir-eval>=0.8", "mido>=1.3",
+]
+test = ["pytest>=8", "music21>=9", "mido>=1.3"]
+orchestral = ["torch>=2.6", "safetensors>=0.5.3"]
+research = ["rescore[orchestral]", "scikit-learn>=1.5", "mido>=1.3"]
+pretrained = ["rescore[orchestral]", "dettato==2.0.1"]
+
+[project.scripts]
+rescore = "rescore.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["rescore", "rescore.*"]
+
+[tool.setuptools.package-data]
+"rescore.transcriber" = ["model/*"]
+
+[tool.uv.sources]
+torch = {index = "pytorch-cpu"}
+torchaudio = {index = "pytorch-cpu"}
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
