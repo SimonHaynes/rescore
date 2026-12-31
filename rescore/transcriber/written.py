@@ -108,7 +108,7 @@ def attribute(notes, likelihood, *, strength, doubling, allowed=None, wanted=Non
     return result
 
 
-def _staves(notes, wanted):
+def _staves(notes, wanted, *, player_lines):
     """Group instruments, keeping two desks separate when the texture needs it."""
     by_name = defaultdict(list)
     for note in notes:
@@ -130,6 +130,15 @@ def _staves(notes, wanted):
             k = min((k for k,v in counts.items() if v>1), key=lambda k:len(by_name[k])/counts[k])
             counts[k]-=1
     for name, group in by_name.items():
+        if (player_lines and wanted is None and name is not None
+                and score_parts.ORCHESTRA[name][3] in ("woodwind", "brass")):
+            from .desks import separate
+
+            # Repeated detections of one written attack must not create a
+            # phantom player. Unisons between different instruments survive.
+            for line in separate(_unique_attacks(group)):
+                yield name, line
+            continue
         spans = [(n["start"],n["end"],n["pitch"]) for n in group]
         owners = lines.split(spans, counts[name])
         for j in range(counts[name]):
@@ -138,15 +147,20 @@ def _staves(notes, wanted):
                 yield name,chosen
 
 
-def _voices(group, *, maximum=3):
-    """Keep a sustain independent of a new entry where a single voice would clip it."""
+def _unique_attacks(group):
+    """Prefer the strongest detection of a pitch at each written onset."""
     unique = {}
     for n in group:
         key = (n["tick"],n["pitch"])
         if key not in unique or n["odds"] > unique[key]["odds"]:
             unique[key] = n
+    return list(unique.values())
+
+
+def _voices(group, *, maximum=3):
+    """Keep a sustain independent of a new entry where a single voice would clip it."""
     chords = defaultdict(list)
-    for note in unique.values():
+    for note in _unique_attacks(group):
         chords[note["tick"],note["length"]].append(note.copy())
     voices = []
     for (tick,d), chord in sorted(chords.items(),key=lambda x:(x[0][0],-x[0][1])):
@@ -175,10 +189,10 @@ def _voices(group, *, maximum=3):
     return voices
 
 
-def make_parts(notes, wanted):
+def make_parts(notes, wanted, *, player_lines=False):
     """Return the editable score parts and their one-to-one audio provenance."""
     result = []
-    for name, group in _staves(notes,wanted):
+    for name, group in _staves(notes,wanted,player_lines=player_lines):
         staves = _voices(group)
         program = score_parts.ORCHESTRA[name][0] if name else 48
         output = []
@@ -265,7 +279,7 @@ def build(title, notes, grid, models, likelihood, *, wanted=None, instruments=No
     items = [dict(n,tick=int(t),length=int(d)) for n,t,d in zip(notes,ticks,durations,strict=True)]
     chosen = attribute(items,likelihood,strength=settings["continuity"],doubling=settings["doubling"],
                        allowed=resolve_names(instruments),wanted=wanted)
-    parts,events = make_parts(chosen,wanted)
+    parts,events = make_parts(chosen,wanted,player_lines=settings.get("player_lines",False))
     chroma = np.zeros((clock["bars"],12))
     for item in items:
         chroma[item["tick"]//bar_ticks,item["pitch"]%12] += item["odds"] * np.sqrt(item["length"])

@@ -72,7 +72,7 @@ def _build_with_optional_evidence(monkeypatch, evidence):
     monkeypatch.setattr(
         written,
         "make_parts",
-        lambda items, wanted: (
+        lambda items, wanted, **options: (
             [
                 {
                     "name": "Flute",
