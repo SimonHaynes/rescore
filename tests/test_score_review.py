@@ -18,6 +18,27 @@ def test_note_stats_and_short_rest_join():
     assert p["longest_unbroken_seconds"] == 2.25
 
 
+def test_duplicate_desk_names_match_printed_parts_without_losing_statistics(tmp_path):
+    import xml.etree.ElementTree as ET
+
+    from rescore.score.partscore import export
+
+    parts = [
+        {"name": "Flute", "id": "a", "program": 73, "lines": [[[0, 12, 50]]]},
+        {"name": "Flute", "id": "b", "program": 73, "lines": [[[0, 12, 67], [12, 12, 68]]]},
+        {"name": "Flute 1", "id": "c", "program": 73, "lines": [[[0, 12, 72]]]},
+    ]
+    data = score(parts, title="Desk names", fifths=0, mode="major")
+    path = tmp_path / "desks.musicxml"
+    export(data, path)
+    report = review(data)
+    names = [n.text for n in ET.parse(path).findall("part-list/score-part/part-name")]
+    assert list(report["parts"]) == names == ["Flute 2", "Flute 3", "Flute 1"]
+    assert [row["notes"] for row in report["parts"].values()] == [1, 2, 1]
+    assert report["warnings"][0].startswith("Flute 2 has 1 note(s) outside")
+    assert [part["name"] for part in parts] == ["Flute", "Flute", "Flute 1"]
+
+
 def test_valid_chord_and_duplicates_and_malformed_note():
     result = review(score([{"name": "Flute", "program": 73,
                            "lines": [[[0, 12, 60], [0, 12, 64], ["bad"]]]}]))

@@ -1,7 +1,29 @@
 """XML construction and diatonic spelling shared by both score writers."""
 
 import xml.etree.ElementTree as ET
+from collections import Counter
 from functools import lru_cache
+
+
+def part_names(parts):
+    """Number repeated desks identically in review and print, preserving explicit names."""
+    raw = [
+        str(part.get("name", part.get("id", "part"))) if isinstance(part, dict) else None
+        for part in parts
+    ]
+    repeats = Counter(raw)
+    used = {name for name, count in repeats.items() if count == 1}
+    number = Counter()
+    names = []
+    for name in raw:
+        if name is not None and repeats[name] > 1:
+            number[name] += 1
+            while f"{name} {number[name]}" in used:
+                number[name] += 1
+            name = f"{name} {number[name]}"
+            used.add(name)
+        names.append(name)
+    return names
 
 
 def tag(node, name, value=None, **attrs):

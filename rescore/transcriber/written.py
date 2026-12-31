@@ -10,6 +10,7 @@ import numpy as np
 
 from . import lines, score_attacks, score_clock, score_parts, score_values
 from ..score import partscore
+from ..score.notation import part_names
 from .extract import order
 from .score_clock import DIV
 from .lead_sheet import _keys
@@ -357,4 +358,4 @@ def transcribe(path, output, *, weights=None, wanted=None, labels=True, instrume
             "bars":score["bars"],"tempo_marks":score["tempo_marks"],
             "quarter_notes_per_pulse":score["quarter_notes_per_pulse"],
             "detected":len(notes),"uncertain":sum(len(p["uncertain"]) for p in score["parts"]),
-            "names":[p["name"] for p in score["parts"]], **report}
+            "names":part_names(score["parts"]), **report}

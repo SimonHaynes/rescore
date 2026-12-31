@@ -4,6 +4,7 @@ from bisect import bisect_right
 from collections import Counter
 from math import isfinite
 
+from .notation import part_names
 from .registers import ORCHESTRA
 
 
@@ -126,11 +127,10 @@ def review(score):
         n = t // bar_ticks
         return n if pickup else n + 1
 
-    for part in parts:
+    for part, name in zip(parts, part_names(parts), strict=True):
         if not isinstance(part, dict):
             errors.append("Malformed part")
             continue
-        name = str(part.get("name", part.get("id", "part")))
         lname = name.casefold()
         percussion = (
             any(word in lname for word in ("percussion", "timpani", "cymbal", "drum", "gong", "triangle"))

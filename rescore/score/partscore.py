@@ -2,13 +2,12 @@
 
 import xml.etree.ElementTree as ET
 from bisect import bisect_left, bisect_right
-from collections import Counter
 from functools import lru_cache
 from math import isfinite
 from pathlib import Path
 from statistics import median
 
-from .notation import _spell, tag
+from .notation import _spell, part_names, tag
 
 DIV = 12
 TYPES = {
@@ -533,21 +532,6 @@ def _key(attrs, key, shift):
     return fifths
 
 
-def _names(parts):
-    repeats = Counter(p["name"] for p in parts)
-    used = {name for name, n in repeats.items() if n == 1}
-    names = []
-    for p in parts:
-        name, i = p["name"], 1
-        if repeats[name] > 1:
-            while f"{name} {i}" in used:
-                i += 1
-            name = f"{name} {i}"
-            used.add(name)
-        names.append(name)
-    return names
-
-
 def _family(program):
     return next(
         (
@@ -655,7 +639,7 @@ def export(score, path):
     families = [_family(p["program"]) for p in parts]
     written = snapped = 0
     group = 0
-    for index, (data, name) in enumerate(zip(parts, _names(parts))):
+    for index, (data, name) in enumerate(zip(parts, part_names(parts), strict=True)):
         program, family = data["program"], families[index]
         joins = family is not None and family in families[index + 1 : index + 2]
         if joins and (not index or families[index - 1] != family):
