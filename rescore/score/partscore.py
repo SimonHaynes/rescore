@@ -422,6 +422,7 @@ def _voice(
     div=DIV,
     beam_group=None,
     separate_tuplets=False,
+    hide_rests=False,
 ):
     _beams(events, div, beam_group, separate_tuplets)
     for i, event in enumerate(events):
@@ -432,7 +433,7 @@ def _voice(
         )
         for k, (pitch, doubt) in enumerate(event["chord"] or [(None, False)]):
             note = tag(measure, "note")
-            if event.get("full") and voice % 4 != 1:
+            if pitch is None and hide_rests:
                 note.set("print-object", "no")
             if k:
                 tag(note, "chord")
@@ -744,10 +745,8 @@ def export(score, path):
             if fine and beat_type == 8 and beats in (3, 6):
                 beam_group = 3 * div * 4 // beat_type
             for s, voices in enumerate(staves):
-                for v, (groups, tuplets) in enumerate(voices or [([], [])]):
-                    if not first:
-                        tag(tag(measure, "backup"), "duration", measure_length)
-                    first = False
+                rendered = []
+                for groups, tuplets in voices or [([], [])]:
                     events = (
                         _fine_events(
                             groups, tuplets, start, measure_length, beam_group,
@@ -756,6 +755,15 @@ def export(score, path):
                         if fine
                         else _events(groups, tuplets, start, beats)
                     )
+                    rendered.append(events)
+                # A silent voice still advances time, but only an entirely
+                # silent staff should show a measure rest. Treat hands separately.
+                sounding = [any(e["chord"] for e in events) for events in rendered]
+                for v, events in enumerate(rendered):
+                    hide_rests = not sounding[v] and (any(sounding) or v > 0)
+                    if not first:
+                        tag(tag(measure, "backup"), "duration", measure_length)
+                    first = False
                     _voice(
                         measure,
                         events,
@@ -766,6 +774,7 @@ def export(score, path):
                         div=div,
                         beam_group=beam_group,
                         separate_tuplets=fine,
+                        hide_rests=hide_rests,
                     )
             if measure_index == count - 1:
                 tag(
