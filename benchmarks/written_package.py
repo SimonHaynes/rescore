@@ -31,7 +31,7 @@ def combine(files, dest):
 
 
 def assemble(dest, *, refit=False, seeds=(19,), epochs=8, **options):
-    """Package the v13 development recipe from existing fitted components."""
+    """Package the v13 recipe and optional later passes from fitted components."""
     directory=CACHE/"models"
     fit = "refit" if refit else "dev"
     choices=[directory/f"instrument-context-{fit}-{seed}-{epochs}.npz" for seed in seeds]
@@ -52,6 +52,12 @@ if __name__=="__main__":
     parser.add_argument("--refit",action="store_true")
     parser.add_argument("--seeds",type=int,nargs="+",default=(19,))
     parser.add_argument("--epochs",type=int,default=8)
+    parser.add_argument("--phrase-model", type=Path, help="Fitted written_duration archive")
+    parser.add_argument("--phrase-weight", type=float, default=.75)
+    parser.add_argument("--player-lines", action="store_true",
+                        help="Assign individual wind and brass players on the written clock")
     args=parser.parse_args()
-    model=assemble(args.output,refit=args.refit,seeds=args.seeds,epochs=args.epochs)
+    model=assemble(args.output,refit=args.refit,seeds=args.seeds,epochs=args.epochs,
+                   phrase_model=args.phrase_model, phrase_weight=args.phrase_weight,
+                   player_lines=args.player_lines)
     print(args.output,model["config"])

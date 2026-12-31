@@ -9,7 +9,7 @@ from rescore.transcriber import score_clock as clock, score_values as values
 from benchmarks.written_attacks import publish
 from benchmarks.written_clock import reference_scale
 from benchmarks.written_eval import (
-    CACHE, WORK, beat_grid, measured, records, reference, save, summarize,
+    CACHE, WORK, beat_grid, maps, measured, records, reference, save, summarize,
 )
 from benchmarks.written_learn import fit
 from benchmarks.written_metrics import match_events, written_metrics
@@ -31,14 +31,20 @@ def prepare(row, training, method):
     return ref, notes, beats, ticks
 
 
-def sample(row, method):
+def sample(row, method, *, phrase=False):
     ref, notes, beats, ticks = prepare(row, True, method)
     pairs = match_events(ref, notes)
-    ids = np.array([j for _, j in pairs])
+    ids = np.array([j for _, j in pairs], dtype=int)
     target = np.array([ref[i]["duration"] for i, _ in pairs]) * clock.DIV
     distance = np.abs(target[:,None] - values.VALUES)
     keep = distance.min(1) < 1.5
-    features = values.ValueEvidence(notes, beats, ticks).features(ids[keep])
+    if phrase:
+        from rescore.transcriber.score_duration import PhraseValues
+
+        evidence = PhraseValues(notes, beats, ticks, maps(row))
+    else:
+        evidence = values.ValueEvidence(notes, beats, ticks)
+    features = evidence.features(ids[keep])
     y = np.argmin(distance[keep], axis=1)[:,None] == np.arange(len(values.VALUES))
     return features, y.ravel()
 

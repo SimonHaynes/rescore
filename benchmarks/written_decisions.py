@@ -7,7 +7,7 @@ from collections import Counter
 import numpy as np
 
 from rescore.transcriber import score_parts, written
-from benchmarks.written_eval import WORK, records, reference, save
+from benchmarks.written_eval import WORK, maps, records, reference, save
 from benchmarks.written_instruments import data
 from benchmarks.written_notes import read_notes
 from benchmarks.written_symbolic import _events
@@ -24,7 +24,8 @@ def counts(row, tag, models):
     batch = data(row)
     assert np.allclose(batch["seconds"][:,0], [n["start"] for n in notes])
     from benchmarks.written_eval import beat_grid
-    timeline, ticks, duration, _ = written.rhythm(notes, beat_grid(row), models)
+    neural = maps(row) if models["config"].get("phrase_weight") else None
+    timeline, ticks, duration, _ = written.rhythm(notes, beat_grid(row), models, neural=neural)
     assert timeline["bars"] == score["bars"]
     pitch = batch["seconds"][:,2].astype(int)
     odds = batch["seconds"][:,3]

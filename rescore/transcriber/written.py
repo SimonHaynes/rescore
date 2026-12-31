@@ -35,7 +35,7 @@ def load(path=WEIGHTS):
         return {
             "config":config,
             **{group:{k.split(".",1)[1]: z[k] for k in z if k.startswith(group+".")}
-               for group in ("attacks","values","parts","meter")},
+               for group in ("attacks","values","parts","meter","phrase")},
         }
 
 
@@ -224,7 +224,7 @@ def make_parts(notes, wanted, *, player_lines=False):
 
 
 def rhythm(notes, grid, models, *, meter=None, scale=None, downbeat=None, fixed=False,
-           evidence=None):
+           evidence=None, neural=None):
     """Jointly infer the shared clock, onset positions and independent note values."""
     settings = models["config"]
     beats, clock = score_clock.layout(notes,grid,scale=scale,meter=meter,downbeat=downbeat,
@@ -244,7 +244,15 @@ def rhythm(notes, grid, models, *, meter=None, scale=None, downbeat=None, fixed=
         score_phrasing.returning_tempo(clock)
         beats, ticks, run = score_phrasing.close(notes, beats, ticks, clock)
         total = clock["bars"] * bar_ticks
-    probs = score_values.probabilities(notes,beats,ticks,models["values"])
+    if settings.get("phrase_weight"):
+        from . import score_duration
+
+        probs = score_duration.probabilities(
+            notes, beats, ticks, neural, models["values"], models.get("phrase"),
+            settings["phrase_weight"],
+        )
+    else:
+        probs = score_values.probabilities(notes,beats,ticks,models["values"])
     if evidence is not None:
         evidence["attacks"] = [
             dict(n, tick=int(tick), values=[
@@ -260,14 +268,14 @@ def rhythm(notes, grid, models, *, meter=None, scale=None, downbeat=None, fixed=
 
 
 def build(title, notes, grid, models, likelihood, *, wanted=None, instruments=None,
-          meter=None, scale=None, downbeat=None, fixed=False, evidence=None):
+          meter=None, scale=None, downbeat=None, fixed=False, evidence=None, neural=None):
     """Infer notation and parts without access to annotations or a reference score."""
     if wanted is not None and not 1<=wanted<=64:
         raise ValueError("Number of parts must be between 1 and 64")
     settings = models["config"]
     clock, ticks, durations, run = rhythm(
         notes, grid, models, meter=meter, scale=scale, downbeat=downbeat, fixed=fixed,
-        evidence=evidence,
+        evidence=evidence, neural=neural,
     )
     if evidence is not None and likelihood is not None:
         for attack, row in zip(evidence["attacks"], likelihood, strict=True):
@@ -359,7 +367,7 @@ def transcribe(path, output, *, weights=None, wanted=None, labels=True, instrume
     likelihood=instrument_evidence(notes,neural,acoustic,models["parts"],path) if labels else None
     score,events=build(path.stem,notes,grid,models,likelihood,wanted=wanted,
                        instruments=instruments,meter=meter,scale=scale,downbeat=downbeat,
-                       fixed=bpm is not None,evidence=evidence)
+                       fixed=bpm is not None,evidence=evidence,neural=neural)
     score.update(provenance)
     evidence["assignments"] = events
     output.parent.mkdir(exist_ok=True, parents=True)
